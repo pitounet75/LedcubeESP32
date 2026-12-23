@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cube LED</title></head>
+<body style="font-family:sans-serif;max-width:40em;margin:auto;padding:1em">
+<h1>Cube LED</h1>
+<h2>WiFi</h2>
+<form id="wifi"><input name="ssid" placeholder="Réseau"> <input name="pass" type="password" placeholder="Mot de passe">
+<button>Enregistrer</button></form>
+<h2>Mise à jour du firmware</h2>
+<input type="file" id="ota" accept=".bin"> <button id="otab">Envoyer</button>
+<h2>Envoyer un fichier</h2>
+<select id="dir"><option>scripts</option><option>frames</option><option>www</option></select>
+<input type="file" id="file"> <button id="fileb">Envoyer</button>
+<pre id="log"></pre>
+<script>
+const log = t => document.getElementById('log').textContent = t;
+document.getElementById('wifi').onsubmit = async e => {
+  e.preventDefault(); const f = new FormData(e.target);
+  const r = await fetch('/api/wifi', {method: 'POST', body: JSON.stringify({ssid: f.get('ssid'), pass: f.get('pass')})});
+  log(await r.text());
+};
+document.getElementById('otab').onclick = async () => {
+  const f = document.getElementById('ota').files[0]; if (!f) return;
+  log('Envoi…'); const r = await fetch('/api/ota', {method: 'POST', body: f}); log(await r.text());
+};
+document.getElementById('fileb').onclick = async () => {
+  const f = document.getElementById('file').files[0]; if (!f) return;
+  const r = await fetch('/api/files/' + document.getElementById('dir').value + '/' + f.name, {method: 'PUT', body: f});
+  log(await r.text());
+};
+</script></body></html>
