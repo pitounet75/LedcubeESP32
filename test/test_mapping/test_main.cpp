@@ -95,7 +95,7 @@ static void test_rejects_bad_rotation() {
 
 static void test_rejects_duplicate_quadrant() {
     MappingCfg c = defaultMapping();
-    c.boards[3].quad = Quadrant::RL;
+    c.boards[3].quadrant = Quadrant::RL;
     std::string err;
     TEST_ASSERT_FALSE(buildMap(c, M, err));
 }

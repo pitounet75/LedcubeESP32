@@ -45,12 +45,12 @@ bool buildMap(const MappingCfg& cfg, VoxelAddr out[NVOX], std::string& err) {
     int boardOfQuad[4];
     for (int b = 0; b < 4; b++) {
         const BoardCfg& bc = cfg.boards[b];
-        if ((int)bc.quad > 3) { err = "carte " + std::to_string(b) + " : quadrant invalide"; return false; }
+        if ((int)bc.quadrant > 3) { err = "carte " + std::to_string(b) + " : quadrant invalide"; return false; }
         if (!validRotation(bc.rotation)) { err = "carte " + std::to_string(b) + " : rotation invalide (0/90/180/270)"; return false; }
         if (bc.outA >= NLANES || bc.outB >= NLANES) { err = "carte " + std::to_string(b) + " : sortie hors 0..7"; return false; }
-        if (quadUsed[(int)bc.quad]) { err = std::string("quadrant ") + quadrantName(bc.quad) + " utilisé deux fois"; return false; }
-        quadUsed[(int)bc.quad] = true;
-        boardOfQuad[(int)bc.quad] = b;
+        if (quadUsed[(int)bc.quadrant]) { err = std::string("quadrant ") + quadrantName(bc.quadrant) + " utilisé deux fois"; return false; }
+        quadUsed[(int)bc.quadrant] = true;
+        boardOfQuad[(int)bc.quadrant] = b;
         for (uint8_t o : {bc.outA, bc.outB}) {
             if (outUsed[o]) { err = "sortie " + std::to_string(o) + " utilisée deux fois"; return false; }
             outUsed[o] = true;
