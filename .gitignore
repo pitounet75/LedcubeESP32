@@ -1,0 +1,7 @@
+.pio/
+sdkconfig.esp32
+sdkconfig.*.old
+__pycache__/
+.superpowers/
+.vscode/
+src/www_embedded/*.gz
