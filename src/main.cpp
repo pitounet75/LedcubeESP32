@@ -4,6 +4,7 @@
 #include "nvs_flash.h"
 #include "anims/builtin.h"
 #include "app_config.h"
+#include "audio_task.h"
 #include "led_driver.h"
 #include "net/ota.h"
 #include "net/web.h"
@@ -34,7 +35,9 @@ extern "C" void app_main(void) {
     const CubeConfig cfg = appConfigGet();
     if (!led.begin(cfg.pins.led, cfg.pins.wr, cfg.pins.dc, cfg.swapPairs)) ESP_LOGE(TAG, "pilote LED indisponible");
 
+    audioStart(cfg.pins, cfg.audio);
     SensorSources sensors;
+    sensors.audio = audioGetState;
     renderStart(cfg, &led, sensors, [](AnimManager& m) {
         static VoxelAddr testMap[NVOX];
         std::string err;

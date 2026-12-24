@@ -101,7 +101,11 @@ static void renderTask(void*) {
         for (RenderCmd& c : cmds) c(S->mgr);
 
         // 2) capteurs
-        const AudioState audio = S->sensors.audio ? S->sensors.audio() : AudioState();
+        AudioState audio = S->sensors.audio ? S->sensors.audio() : AudioState();
+        // beat = au moins un beat détecté depuis la frame précédente (l'analyse tourne à ~43 Hz)
+        static uint32_t lastBeatCount = 0;
+        audio.beat = audio.beatCount != lastBeatCount;
+        lastBeatCount = audio.beatCount;
         const ImuState imu = S->sensors.imu ? S->sensors.imu() : ImuState();
         if (S->sensors.takeShake && S->sensors.takeShake()) S->mgr.onShake(S->cfg.imu.shakeAction);
 

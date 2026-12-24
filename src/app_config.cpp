@@ -1,6 +1,7 @@
 #include "app_config.h"
 #include <mutex>
 #include "esp_log.h"
+#include "audio_task.h"
 #include "render_task.h"
 #include "storage.h"
 
@@ -36,5 +37,6 @@ bool appConfigUpdate(const std::string& json, std::string& err) {
         current = c;
     }
     renderApplyConfig(c);
+    audioConfigure(c.audio);
     return true;
 }
