@@ -32,12 +32,15 @@ struct PlaylistItem {
     std::string id;
     uint32_t seconds;
     std::map<std::string, double> params;
+    bool operator==(const PlaylistItem& o) const { return id == o.id && seconds == o.seconds && params == o.params; }
 };
 
 struct PlaylistCfg {
     bool enabled = false;
     bool shuffle = false;
     std::vector<PlaylistItem> items;
+    bool operator==(const PlaylistCfg& o) const { return enabled == o.enabled && shuffle == o.shuffle && items == o.items; }
+    bool operator!=(const PlaylistCfg& o) const { return !(*this == o); }
 };
 
 struct CubeConfig {

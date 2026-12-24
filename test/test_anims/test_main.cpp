@@ -152,6 +152,41 @@ static void test_lanes_mode_colors_by_output() {
     TEST_ASSERT_TRUE(F.at(5, 4, 0) == (Rgb{255, 255, 255})); // sortie 6
 }
 
+static void test_replacing_current_reselects() {
+    AnimManager m;
+    m.add("x", AnimKind::Lua, [] { return std::unique_ptr<Animation>(new SolidAnim({10, 0, 0})); });
+    std::string err;
+    TEST_ASSERT_TRUE(m.select("x", err));
+    const uint32_t g = m.generation();
+    m.add("x", AnimKind::Lua, [] { return std::unique_ptr<Animation>(new SolidAnim({0, 20, 0})); });
+    TEST_ASSERT_TRUE(m.generation() != g);
+    m.renderFrame(F, 1.0f / 60, A, I);
+    TEST_ASSERT_EQUAL_UINT8(20, F.px[0].g);
+    TEST_ASSERT_EQUAL_UINT8(0, F.px[0].r);
+}
+
+static void test_generation_changes_on_reselect_same_id() {
+    AnimManager m;
+    m.add("x", AnimKind::Lua, [] { return std::unique_ptr<Animation>(new SolidAnim({10, 0, 0})); });
+    std::string err;
+    m.select("x", err);
+    const uint32_t g = m.generation();
+    m.select("x", err);
+    TEST_ASSERT_TRUE(m.generation() != g);
+}
+
+static void test_replacing_other_keeps_current() {
+    AnimManager m;
+    m.add("x", AnimKind::Lua, [] { return std::unique_ptr<Animation>(new SolidAnim({10, 0, 0})); });
+    m.add("y", AnimKind::Lua, [] { return std::unique_ptr<Animation>(new SolidAnim({0, 0, 5})); });
+    std::string err;
+    m.select("x", err);
+    const uint32_t g = m.generation();
+    m.add("y", AnimKind::Lua, [] { return std::unique_ptr<Animation>(new SolidAnim({0, 0, 6})); });
+    TEST_ASSERT_EQUAL_UINT32(g, m.generation());
+    TEST_ASSERT_EQUAL_STRING("x", m.current().c_str());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_all_builtins_render);
@@ -164,5 +199,8 @@ int main() {
     RUN_TEST(test_sand_settles);
     RUN_TEST(test_origin_mode);
     RUN_TEST(test_lanes_mode_colors_by_output);
+    RUN_TEST(test_replacing_current_reselects);
+    RUN_TEST(test_generation_changes_on_reselect_same_id);
+    RUN_TEST(test_replacing_other_keeps_current);
     return UNITY_END();
 }

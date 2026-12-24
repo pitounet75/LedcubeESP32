@@ -5,13 +5,15 @@
 
 class AnimManager {
 public:
-    void add(const std::string& id, AnimKind kind, AnimFactory factory);  // remplace si l'id existe
+    // Remplace si l'id existe ; si c'est l'animation en cours, elle est relancée avec la nouvelle version.
+    void add(const std::string& id, AnimKind kind, AnimFactory factory);
     void remove(const std::string& id);
     std::vector<AnimInfo> list() const;
     bool has(const std::string& id) const;
 
     bool select(const std::string& id, std::string& err);
     const std::string& current() const { return currentId_; }
+    uint32_t generation() const { return generation_; }  // change à chaque (re)sélection réussie
     std::vector<ParamDef> currentParams() const;
     const ParamValues& paramValues() const { return values_; }
     void setParam(const std::string& name, double v);
@@ -47,4 +49,5 @@ private:
     float burstLeft_ = 0;
     int pendingShake_ = -1;
     uint32_t rng_ = 0x12345678;
+    uint32_t generation_ = 0;
 };

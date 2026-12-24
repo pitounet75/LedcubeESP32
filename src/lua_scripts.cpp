@@ -29,10 +29,12 @@ std::string luaTryRun(const std::string& source) {
         if (!check.begin(err)) return err;
     }
     renderPost([source](AnimManager& m) {
+        m.clearError();
+        const bool running = m.current() == "lua/_essai";
+        // add() relance déjà l'essai s'il tourne ; sinon on le sélectionne
         m.add("lua/_essai", AnimKind::Lua, [source] { return std::unique_ptr<Animation>(new LuaAnimation(source)); });
         std::string e;
-        m.clearError();
-        m.select("lua/_essai", e);
+        if (!running) m.select("lua/_essai", e);
     });
     return "";
 }

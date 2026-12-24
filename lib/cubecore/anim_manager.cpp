@@ -4,6 +4,7 @@ void AnimManager::add(const std::string& id, AnimKind kind, AnimFactory factory)
     int i = indexOf(id);
     if (i >= 0) entries_[i] = {id, kind, std::move(factory)};
     else entries_.push_back({id, kind, std::move(factory)});
+    if (i >= 0 && id == currentId_) { std::string e; select(id, e); }
 }
 
 void AnimManager::remove(const std::string& id) {
@@ -46,6 +47,7 @@ bool AnimManager::select(const std::string& id, std::string& err) {
     for (const ParamDef& d : defs_) values_[d.name] = d.def;
     t_ = 0;
     needClear_ = true;
+    generation_++;
     return true;
 }
 

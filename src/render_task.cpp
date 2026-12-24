@@ -1,6 +1,7 @@
 #include "render_task.h"
 #include <deque>
 #include <mutex>
+#include <stdint.h>
 #include <string.h>
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -43,9 +44,7 @@ void renderApplyConfig(const CubeConfig& cfg) {
         VoxelAddr tmp[NVOX];
         if (buildMap(cfg.mapping, tmp, err)) memcpy(S->map, tmp, sizeof(tmp));
         else ESP_LOGW(TAG, "mapping refusé : %s", err.c_str());
-        const bool plChanged = cfg.playlist.enabled != S->cfg.playlist.enabled ||
-                               cfg.playlist.items.size() != S->cfg.playlist.items.size() ||
-                               cfg.playlist.shuffle != S->cfg.playlist.shuffle;
+        const bool plChanged = cfg.playlist != S->cfg.playlist;
         S->cfg = cfg;
         if (plChanged) m.setPlaylist(cfg.playlist);
     });
@@ -72,7 +71,11 @@ bool renderHealthy() { return S && S->framesSent > 60; }
 static void publishSnapshot(float fps, uint32_t mA) {
     std::lock_guard<std::mutex> lk(S->snapMu);
     RenderSnapshot& s = S->snap;
-    if (s.anim != S->mgr.current() || s.list.size() != S->mgr.list().size()) {
+    static uint32_t gen = UINT32_MAX;
+    static size_t listSize = SIZE_MAX;
+    if (gen != S->mgr.generation() || listSize != S->mgr.list().size()) {
+        gen = S->mgr.generation();
+        listSize = S->mgr.list().size();
         s.params = S->mgr.currentParams();
         s.list = S->mgr.list();
     }

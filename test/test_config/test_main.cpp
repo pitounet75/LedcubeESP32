@@ -78,6 +78,23 @@ static void test_bad_enum_rejected() {
     TEST_ASSERT_FALSE(configFromJson("{\"imu\":{\"shakeAction\":\"dance\"}}", c, err));
 }
 
+static void test_playlist_equality() {
+    PlaylistCfg a;
+    a.enabled = true;
+    a.items.push_back({"plasma", 30, {}});
+    a.items.push_back({"rain", 20, {{"vitesse", 2.0}}});
+    PlaylistCfg b = a;
+    TEST_ASSERT_TRUE(a == b);
+    b.items[0].id = "sand";
+    TEST_ASSERT_FALSE(a == b);
+    b = a; b.items[1].seconds = 21;
+    TEST_ASSERT_FALSE(a == b);
+    b = a; b.items[1].params["vitesse"] = 3.0;
+    TEST_ASSERT_FALSE(a == b);
+    b = a; b.shuffle = true;
+    TEST_ASSERT_TRUE(a != b);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_roundtrip);
@@ -87,5 +104,6 @@ int main() {
     RUN_TEST(test_bad_mapping_keeps_previous);
     RUN_TEST(test_partial_json);
     RUN_TEST(test_bad_enum_rejected);
+    RUN_TEST(test_playlist_equality);
     return UNITY_END();
 }
