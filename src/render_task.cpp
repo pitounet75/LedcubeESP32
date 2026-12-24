@@ -151,5 +151,5 @@ bool renderStart(const CubeConfig& cfg, LedDriver* led, SensorSources sensors, s
     if (cfg.playlist.enabled && !cfg.playlist.items.empty()) S->mgr.setPlaylist(cfg.playlist);
     else if (!S->mgr.select(cfg.startup, err)) S->mgr.select(AnimManager::kFallback, err);
     publishSnapshot(0, 0);
-    return xTaskCreatePinnedToCore(renderTask, "render", 8192, nullptr, 10, nullptr, 1) == pdPASS;
+    return xTaskCreatePinnedToCore(renderTask, "render", 12288, nullptr, 10, nullptr, 1) == pdPASS;
 }

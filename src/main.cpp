@@ -7,6 +7,7 @@
 #include "audio_task.h"
 #include "imu_mpu6050.h"
 #include "led_driver.h"
+#include "lua_scripts.h"
 #include "net/ota.h"
 #include "net/web.h"
 #include "net/wifi.h"
@@ -47,11 +48,16 @@ extern "C" void app_main(void) {
         std::string err;
         buildMap(appConfigGet().mapping, testMap, err);
         registerBuiltins(m, testMap);
+        luaRegisterAll(m);
     });
 
     wifiStart(cfg.hostname, kStatusLed, kBootButton);
     WebDeps deps;
     deps.sensors = sensors;
+    deps.luaRun = luaTryRun;
+    deps.filesChanged = [](const std::string& dir, const std::string& name, bool removed) {
+        luaOnFilesChanged(dir, name, removed);
+    };
     webStart(deps);
     otaStartValidationWatch();
     ESP_LOGI(TAG, "démarré, tas libre %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
