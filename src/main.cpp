@@ -6,6 +6,7 @@
 #include "app_config.h"
 #include "audio_task.h"
 #include "imu_mpu6050.h"
+#include "frame_files.h"
 #include "led_driver.h"
 #include "lua_scripts.h"
 #include "net/ota.h"
@@ -49,6 +50,7 @@ extern "C" void app_main(void) {
         buildMap(appConfigGet().mapping, testMap, err);
         registerBuiltins(m, testMap);
         luaRegisterAll(m);
+        frameFilesRegisterAll(m);
     });
 
     wifiStart(cfg.hostname, kStatusLed, kBootButton);
@@ -57,6 +59,7 @@ extern "C" void app_main(void) {
     deps.luaRun = luaTryRun;
     deps.filesChanged = [](const std::string& dir, const std::string& name, bool removed) {
         luaOnFilesChanged(dir, name, removed);
+        frameFilesOnChanged(dir, name, removed);
     };
     webStart(deps);
     otaStartValidationWatch();
