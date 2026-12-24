@@ -1,0 +1,11 @@
+{
+  "name": "lua",
+  "version": "5.4.7",
+  "description": "Lua 5.4.7 (lua.org), sans lua.c/luac.c/linit/io/os/package/debug/utf8/coroutine ; LUA_32BITS=1",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src",
+    "flags": ["-w"],
+    "unflags": ["-std=gnu++17", "-Wall", "-Werror", "-Werror=all"]
+  }
+}

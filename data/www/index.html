@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cube LED</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Cube LED</h1>
+  <div id="status"><span id="st-conn" class="dot"></span><span id="st-anim">—</span>
+    <span id="st-fps">— fps</span><span id="st-ma">— A</span></div>
+</header>
+<nav id="tabs">
+  <button data-tab="anim" class="on">Animations</button>
+  <button data-tab="playlist">Playlist</button>
+  <button data-tab="lua">Lua</button>
+  <button data-tab="files">Fichiers</button>
+  <button data-tab="sensors">Capteurs</button>
+  <button data-tab="mapping">Mapping</button>
+  <button data-tab="settings">Réglages</button>
+  <button data-tab="system">Système</button>
+</nav>
+<div id="error" class="banner hidden"></div>
+<main>
+
+<section id="tab-anim">
+  <div class="row">
+    <div class="col">
+      <h2>Animations</h2>
+      <div id="anim-list"></div>
+      <h3>Luminosité</h3>
+      <input type="range" id="quick-bright" min="0" max="255">
+    </div>
+    <div class="col">
+      <h2>Paramètres <small id="anim-current"></small></h2>
+      <div id="anim-params"></div>
+      <h2>Aperçu 3D <label class="inline"><input type="checkbox" id="preview-on"> afficher</label></h2>
+      <canvas id="preview" width="420" height="420"></canvas>
+      <p class="hint">Faites glisser pour tourner le cube.</p>
+    </div>
+  </div>
+</section>
+
+<section id="tab-playlist" class="hidden">
+  <h2>Playlist</h2>
+  <label><input type="checkbox" id="pl-enabled"> activée</label>
+  <label><input type="checkbox" id="pl-shuffle"> ordre aléatoire</label>
+  <table id="pl-table"><thead><tr><th>Animation</th><th>Durée (s)</th><th>Paramètres (JSON)</th><th></th></tr></thead><tbody></tbody></table>
+  <button id="pl-add">Ajouter</button> <button id="pl-save" class="primary">Enregistrer</button>
+  <p class="hint">« Paramètres » : laisser vide pour les valeurs par défaut, ou cliquer ⧉ pour copier les réglages de l'animation en cours.</p>
+</section>
+
+<section id="tab-lua" class="hidden">
+  <h2>Éditeur Lua</h2>
+  <div class="toolbar">
+    <select id="lua-files"><option value="">— charger un script —</option></select>
+    <button id="lua-run" class="primary">Exécuter</button>
+    <button id="lua-save">Enregistrer sous…</button>
+  </div>
+  <textarea id="lua-src" spellcheck="false">-- Exemple : vagues arc-en-ciel
+params = {
+  vitesse = {type = "float", min = 0, max = 5, default = 1},
+}
+
+function voxel(x, y, z, t)
+  local h = 4.5 + 3 * math.sin(x * 0.6 + t * P.vitesse)
+  if math.abs(z - h) &gt; 1 then return 0, 0, 0 end
+  return hsv((x + y) / 20 + t * 0.05, 1, 1)
+end
+</textarea>
+  <pre id="lua-out" class="out"></pre>
+  <details><summary>Aide-mémoire de l'API</summary>
+<pre class="help">Coordonnées 0..9 : x gauche→droite, y avant→arrière, z bas→haut. Couleurs 0..255.
+function frame(t, dt) … end         -- dessin libre à chaque frame
+function voxel(x, y, z, t) return r, g, b end   -- appelé pour les 1000 voxels
+function setup() … end              -- une fois au chargement (optionnel)
+params = { nom = {type="float"|"int"|"bool"|"color"|"choice", min=, max=, default=, choices={…}} }
+P.nom                               -- valeur courante (choice : 1..n)
+cube.set(x,y,z, r,g,b)   cube.get(x,y,z) → r,g,b   cube.fill(r,g,b)   cube.clear()
+cube.fade(a)             -- assombrit (0..255)
+cube.line(x0,y0,z0, x1,y1,z1, r,g,b)    cube.box(x0,y0,z0, x1,y1,z1, r,g,b)
+cube.sphere(cx,cy,cz, rayon, r,g,b [, plein])    cube.plane("x"|"y"|"z", pos, r,g,b)
+hsv(h,s,v) → r,g,b (h,s,v 0..1)    rgb(r,g,b)    noise(x,y,z) → -1..1
+audio.level  audio.bands[1..16]  audio.beat
+imu.gx imu.gy imu.gz (gravité)  imu.shake  imu.temp
+Limites : 64 Ko de mémoire, 1 000 000 d'instructions par frame.</pre></details>
+</section>
+
+<section id="tab-files" class="hidden">
+  <h2>Fichiers</h2>
+  <div id="fs-usage" class="meter"><div></div></div>
+  <div id="files"></div>
+</section>
+
+<section id="tab-sensors" class="hidden">
+  <div class="row">
+    <div class="col">
+      <h2>Son <small id="mic-state"></small></h2>
+      <div class="meter" id="level"><div></div></div>
+      <canvas id="bands" width="400" height="120"></canvas>
+      <div id="beat" class="beat">BEAT</div>
+      <h3>Réglages audio</h3>
+      <div class="form" id="audio-form"></div>
+    </div>
+    <div class="col">
+      <h2>Mouvement <small id="imu-state"></small></h2>
+      <canvas id="gravity" width="200" height="200"></canvas>
+      <p>Gravité : <span id="g-vec">—</span><br>Secousses : <span id="shakes">0</span> · Température capteur : <span id="temp">—</span> °C</p>
+      <h3>Réglages mouvement</h3>
+      <div class="form" id="imu-form"></div>
+    </div>
+  </div>
+  <button id="sensors-save" class="primary">Enregistrer les réglages capteurs</button>
+</section>
+
+<section id="tab-mapping" class="hidden">
+  <h2>Mapping des cartes</h2>
+  <p class="hint">Chaque carte est vue de dessus ; rotation 0 = connecteur à l'arrière. Sortie A = brins 1-12 (120 LEDs), B = brins 13-25 (130 LEDs).</p>
+  <div id="boards" class="boards"></div>
+  <div class="form" id="map-global"></div>
+  <button id="map-save" class="primary">Enregistrer le mapping</button>
+  <h2>Mires de test</h2>
+  <div class="toolbar">
+    <button data-test="0">Couleurs par sortie</button>
+    <button data-test="1">Plans X / Y / Z</button>
+    <button data-test="2">Origine et axes</button>
+  </div>
+  <p class="hint">Origine : le voxel blanc doit être en bas, devant, à gauche ; rouge vers la droite, vert vers l'arrière, bleu vers le haut.</p>
+  <div id="lane-legend" class="legend"></div>
+  <h3>Balayage brut (sans mapping)</h3>
+  <div class="toolbar">
+    Sortie <select id="raw-lane"></select>
+    LED <button id="raw-minus">−</button><input type="number" id="raw-index" value="0" min="0" max="129"><button id="raw-plus">+</button>
+    <button id="raw-auto">Auto</button> <button id="raw-stop">Arrêter</button>
+  </div>
+</section>
+
+<section id="tab-settings" class="hidden">
+  <div class="row">
+    <div class="col">
+      <h2>LEDs</h2>
+      <div class="form" id="led-form"></div>
+      <button id="settings-save" class="primary">Enregistrer</button>
+    </div>
+    <div class="col">
+      <h2>WiFi</h2>
+      <p id="wifi-status">—</p>
+      <form id="wifi-form" class="form">
+        <label>Réseau <input name="ssid" maxlength="32"></label>
+        <label>Mot de passe <input name="pass" type="password" maxlength="64"></label>
+        <button class="primary">Enregistrer et redémarrer</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section id="tab-system" class="hidden">
+  <h2>Système</h2>
+  <table id="info"></table>
+  <h3>Mise à jour du firmware</h3>
+  <input type="file" id="ota-file" accept=".bin"> <button id="ota-send" class="primary">Envoyer</button>
+  <div class="meter" id="ota-progress"><div></div></div>
+  <h3>Configuration</h3>
+  <button id="cfg-download">Télécharger une sauvegarde</button>
+  <label class="button">Restaurer… <input type="file" id="cfg-restore" accept=".json" hidden></label>
+  <h3>Redémarrage</h3>
+  <button id="reboot">Redémarrer le cube</button>
+</section>
+
+</main>
+<script src="preview.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -5,3 +5,4 @@ __pycache__/
 .superpowers/
 .vscode/
 src/www_embedded/*.gz
+managed_components/
