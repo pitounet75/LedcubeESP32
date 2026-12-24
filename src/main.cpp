@@ -5,6 +5,7 @@
 #include "anims/builtin.h"
 #include "app_config.h"
 #include "audio_task.h"
+#include "imu_mpu6050.h"
 #include "led_driver.h"
 #include "net/ota.h"
 #include "net/web.h"
@@ -38,6 +39,9 @@ extern "C" void app_main(void) {
     audioStart(cfg.pins, cfg.audio);
     SensorSources sensors;
     sensors.audio = audioGetState;
+    imuStart(cfg.pins, cfg.imu);
+    sensors.imu = imuGetState;
+    sensors.takeShake = imuTakeShake;
     renderStart(cfg, &led, sensors, [](AnimManager& m) {
         static VoxelAddr testMap[NVOX];
         std::string err;

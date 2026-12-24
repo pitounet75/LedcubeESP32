@@ -2,6 +2,7 @@
 #include <mutex>
 #include "esp_log.h"
 #include "audio_task.h"
+#include "imu_mpu6050.h"
 #include "render_task.h"
 #include "storage.h"
 
@@ -38,5 +39,6 @@ bool appConfigUpdate(const std::string& json, std::string& err) {
     }
     renderApplyConfig(c);
     audioConfigure(c.audio);
+    imuConfigure(c.imu);
     return true;
 }
