@@ -456,6 +456,16 @@ std::string statusJson() {
     return s;
 }
 
+esp_err_t hStatus(httpd_req_t* req) { return sendJson(req, statusJson()); }
+
+esp_err_t hPreview(httpd_req_t* req) {
+    static uint8_t preview[NVOX * 3];
+    renderCopyPreview(preview);
+    httpd_resp_set_type(req, "application/octet-stream");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, (const char*)preview, sizeof preview);
+}
+
 void wsBroadcastTask(void*) {
     static uint8_t preview[NVOX * 3];
     for (uint32_t tick = 0;; tick++) {
@@ -532,6 +542,8 @@ bool webStart(const WebDeps& d) {
     reg("/api/wifi", HTTP_POST, hWifiPost);
     reg("/api/ota", HTTP_POST, otaHandleUpload);
     reg("/api/reboot", HTTP_POST, hReboot);
+    reg("/api/status", HTTP_GET, hStatus);
+    reg("/api/preview", HTTP_GET, hPreview);
     reg("/ws", HTTP_GET, hWs, true);
     reg("/*", HTTP_GET, hStatic);
     httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, on404);
