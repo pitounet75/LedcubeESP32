@@ -1,4 +1,5 @@
 // Analyse audio : FFT 1024 points, 16 bandes log (50 Hz – 10 kHz), niveau RMS, beat, AGC.
+// Un bruit de fond est appris par bande puis retiré : le silence reste noir. Le niveau vient des bandes nettoyées.
 #pragma once
 #include <stdint.h>
 #include "animation.h"
@@ -25,8 +26,17 @@ private:
     float window_[FFT_N];
     float re_[FFT_N], im_[FFT_N];
     int binLo_[NBANDS], binHi_[NBANDS];
-    float bandPeak_ = 0, levelPeak_ = 0;
+    float bandPeak_ = 0;
     float beatAvg_ = 0;
     int refractory_ = 0;
     float prevBeatEnergy_ = 0;
+    float bassPeak_ = 0;  // pic glissant de l'énergie des basses (demi-vie ~8 s)
+    // Bruit de fond, par bande : enveloppe = maximum des FLOOR_SPAN dernières analyses (325 ms : couvre une
+    // période de balise WiFi, 102 ou 307 ms), puis plancher qui suit vite les baisses de cette enveloppe et
+    // remonte lentement (×2 en ~1 min, pour ne pas apprendre la musique) ; il part haut pour apprendre vite.
+    static constexpr int FLOOR_SPAN = 14;
+    float floorHist_[NBANDS][FLOOR_SPAN] = {};
+    float floor_[NBANDS];
+    int floorPos_ = 0;
+    float gateNoise(int i, float raw);
 };

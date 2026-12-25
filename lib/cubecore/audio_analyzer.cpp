@@ -3,6 +3,28 @@
 #include <string.h>
 
 static constexpr float kPi = 3.14159265358979f;
+// Bruit de fond : un signal ne compte que pour ce qui dépasse kGate × le plancher appris.
+static constexpr float kGate = 1.7f, kFloorFall = 0.2f, kFloorRise = 1.0003f, kFloorMin = 1e-7f;
+// Gain automatique : le pic glissant est ramené vers 0,8, sans amplifier plus que 0,8/plancher ; une bande
+// n'atteint 0,8 que si elle dépasse kAgcNoise × son bruit de fond (le reste de bruit reste sombre).
+static constexpr float kAgcBandFloor = 0.002f, kAgcNoise = 10.0f;
+// Beat : l'énergie des basses doit aussi dépasser kBeatNoise × leur bruit de fond.
+static constexpr float kBeatNoise = 1.0f;
+// Gain fixe (gain automatique désactivé) : échelle pour qu'une musique normale à ~1 m remplisse le cube,
+// limitée elle aussi par le bruit de fond de chaque bande.
+static constexpr float kFixedBandScale = 100.0f;
+// Plancher de départ : au-dessus de tout bruit réaliste (~0,01), il descend en moins d'une seconde.
+static constexpr float kFloorStart = 0.05f;
+
+float AudioAnalyzer::gateNoise(int i, float raw) {
+    floorHist_[i][floorPos_] = raw;
+    float env = 0;
+    for (float v : floorHist_[i]) env = fmaxf(env, v);
+    float& fl = floor_[i];
+    if (env < fl) fl += (env - fl) * kFloorFall;
+    else fl = fl * kFloorRise + kFloorMin;
+    return fmaxf(0.0f, raw - kGate * fl);
+}
 
 float AudioAnalyzer::bandEdge(int i) { return 50.0f * powf(200.0f, i / 16.0f); }
 
@@ -28,6 +50,7 @@ AudioAnalyzer::AudioAnalyzer() {
         binHi_[b] = hi;
         prevHi = hi;
     }
+    for (float& f : floor_) f = kFloorStart;
 }
 
 void AudioAnalyzer::configure(const AudioCfg& cfg) { cfg_ = cfg; }
@@ -69,51 +92,55 @@ static void fft(float* re, float* im, int n) {
 }
 
 void AudioAnalyzer::analyze() {
-    // Niveau RMS sur le dernier HOP.
-    double sq = 0;
-    for (int i = 0; i < HOP; i++) {
-        const float v = ring_[(pos_ - HOP + i + FFT_N) % FFT_N] / 32768.0f;
-        sq += v * v;
-    }
-    const float rms = sqrtf((float)(sq / HOP)) * cfg_.gain;
-
     for (int i = 0; i < FFT_N; i++) {
         re_[i] = ring_[(pos_ + i) % FFT_N] / 32768.0f * window_[i];
         im_[i] = 0;
     }
     fft(re_, im_, FFT_N);
     float raw[NBANDS];
-    float maxBand = 0;
     for (int b = 0; b < NBANDS; b++) {
         float sum = 0;
         for (int k = binLo_[b]; k <= binHi_[b]; k++) sum += sqrtf(re_[k] * re_[k] + im_[k] * im_[k]);
         // une sinusoïde pleine échelle donne ≈ FFT_N/4 au bin central
         raw[b] = sum / (binHi_[b] - binLo_[b] + 1) / (FFT_N / 4.0f) * cfg_.gain;
-        if (raw[b] > maxBand) maxBand = raw[b];
     }
 
-    // AGC : le pic glissant (décroissance ~ 5 s) est ramené vers 0,8 ; plancher contre le bruit.
+    // Retrait du bruit de fond appris.
+    float clean[NBANDS], maxBand = 0;
+    for (int b = 0; b < NBANDS; b++) {
+        clean[b] = gateNoise(b, raw[b]);
+        if (clean[b] > maxBand) maxBand = clean[b];
+    }
+    floorPos_ = (floorPos_ + 1) % FLOOR_SPAN;
+
+    // AGC : le pic glissant (décroissance ~ 5 s) est ramené vers 0,8.
     const float decay = 0.995f;
     bandPeak_ = fmaxf(bandPeak_ * decay, maxBand);
-    levelPeak_ = fmaxf(levelPeak_ * decay, rms);
-    const float bandScale = cfg_.agc ? 0.8f / fmaxf(bandPeak_, 0.02f) : 1.0f;
-    const float levelScale = cfg_.agc ? 0.8f / fmaxf(levelPeak_, 0.02f) : 1.0f;
+    st_.bandPeakRaw = bandPeak_;
     const float sm = cfg_.smoothing;
+    float energy = 0;
     for (int b = 0; b < NBANDS; b++) {
-        float v = fminf(1.0f, raw[b] * bandScale);
+        const float noiseLimit = 0.8f / fmaxf(kAgcBandFloor, kAgcNoise * floor_[b]);
+        const float bandScale = cfg_.agc ? fminf(noiseLimit, 0.8f / fmaxf(bandPeak_, 1e-9f)) : fminf(noiseLimit, kFixedBandScale);
+        float v = fminf(1.0f, clean[b] * bandScale);
         if (v < 0.005f) v = 0;
         st_.bands[b] = v > st_.bands[b] ? v : st_.bands[b] * sm + v * (1 - sm);
+        energy += v * v;
     }
-    const float lv = fminf(1.0f, rms * levelScale);
+    // Niveau : énergie des bandes nettoyées (le bruit grave, qui domine le signal brut, n'y compte pas) ;
+    // 1 quand quatre bandes sont au maximum.
+    const float lv = fminf(1.0f, sqrtf(energy / 4.0f));
     st_.level = lv > st_.level ? lv : st_.level * sm + lv * (1 - sm);
     if (st_.level < 0.005f) st_.level = 0;
 
-    // Beat : énergie des basses (bandes 0-2) nettement au-dessus de sa moyenne sur ~1 s.
-    const float e = raw[0] + raw[1] + raw[2];
+    // Beat : énergie des basses (bandes 0-2, bruit de fond retiré) nettement au-dessus de sa moyenne sur ~1 s,
+    // et d'au moins 35 % du pic récent : un petit sursaut dans le calme qui suit de vrais coups ne compte pas.
+    const float e = clean[0] + clean[1] + clean[2];
+    bassPeak_ = fmaxf(bassPeak_ * 0.998f, e);
     st_.beat = false;
     if (refractory_ > 0) refractory_--;
     const bool rising = e > prevBeatEnergy_ * 1.1f;
-    if (refractory_ == 0 && rising && e > 0.01f && e > cfg_.beatSensitivity * beatAvg_) {
+    if (refractory_ == 0 && rising && e > 0.002f && e > kBeatNoise * (floor_[0] + floor_[1] + floor_[2]) && e > cfg_.beatSensitivity * beatAvg_ && e > 0.35f * bassPeak_) {
         st_.beat = true;
         st_.beatCount++;
         refractory_ = (int)(0.15f * AUDIO_RATE / HOP) + 1;
