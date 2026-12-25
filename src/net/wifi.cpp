@@ -96,6 +96,8 @@ static void startAp() {
     ap.ap.channel = 1;
     ap.ap.max_connection = 4;
     ap.ap.authmode = WIFI_AUTH_OPEN;
+    // Une balise toutes les 300 TU (307 ms) au lieu de 100 : chaque balise perturbe le micro INMP441.
+    ap.ap.beacon_interval = 300;
     esp_wifi_set_mode(WIFI_MODE_APSTA);
     esp_wifi_set_config(WIFI_IF_AP, &ap);
     apActive = true;
