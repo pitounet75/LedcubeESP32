@@ -1,6 +1,8 @@
 #include "audio_task.h"
 #include <mutex>
+#include <stdio.h>
 #include <stdlib.h>
+#include "driver/uart.h"
 #include "driver/i2s_std.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -11,6 +13,46 @@ static i2s_chan_handle_t rx = nullptr;
 static std::mutex mu;
 static AudioAnalyzer* analyzer = nullptr;
 static AudioState shared;
+
+// Enregistrement de diagnostic : « R » reçu sur l'USB → la liaison passe à 921 600 bauds et 5 s de PCM 16 bits
+// sont envoyées en direct, en base64 (lignes « B64: ») entre « REC BEGIN » et « REC END », puis retour à 115 200.
+static int recLeft = 0;
+
+static void recPoll(const int16_t* pcm, int n) {
+    uint8_t c;
+    if (recLeft == 0) {
+        if (uart_read_bytes(UART_NUM_0, &c, 1, 0) != 1 || c != 'R') return;
+        uart_wait_tx_done(UART_NUM_0, pdMS_TO_TICKS(200));
+        uart_set_baudrate(UART_NUM_0, 921600);
+        vTaskDelay(pdMS_TO_TICKS(500));  // laisse le PC changer de vitesse
+        printf("\nREC BEGIN %d\n", AUDIO_RATE);
+        recLeft = AUDIO_RATE * 5;
+        return;  // ce bloc est périmé (lu avant la pause) : on commence au suivant
+    }
+    static const char* k = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    static char out[4 + 256 * 2 / 3 * 4 + 8];
+    const int m = n < recLeft ? n : recLeft;
+    const uint8_t* in = (const uint8_t*)pcm;
+    const int bytes = m * 2;
+    int o = 0;
+    out[o++] = 'B'; out[o++] = '6'; out[o++] = '4'; out[o++] = ':';
+    for (int i = 0; i < bytes; i += 3) {
+        const uint32_t v = in[i] << 16 | (i + 1 < bytes ? in[i + 1] << 8 : 0) | (i + 2 < bytes ? in[i + 2] : 0);
+        out[o++] = k[v >> 18 & 63];
+        out[o++] = k[v >> 12 & 63];
+        out[o++] = i + 1 < bytes ? k[v >> 6 & 63] : '=';
+        out[o++] = i + 2 < bytes ? k[v & 63] : '=';
+    }
+    out[o++] = '\n';
+    fwrite(out, 1, o, stdout);
+    recLeft -= m;
+    if (recLeft == 0) {
+        printf("REC END\n");
+        fflush(stdout);
+        uart_wait_tx_done(UART_NUM_0, pdMS_TO_TICKS(500));
+        uart_set_baudrate(UART_NUM_0, 115200);
+    }
+}
 
 static void audioTask(void*) {
     static int32_t raw[256 * 2];
@@ -30,6 +72,7 @@ static void audioTask(void*) {
             int32_t v = raw[2 * i + ch] >> 14;
             pcm[i] = (int16_t)(v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
         }
+        recPoll(pcm, frames);
         std::lock_guard<std::mutex> lk(mu);
         analyzer->push(pcm, frames);
         shared = analyzer->state();
@@ -38,6 +81,7 @@ static void audioTask(void*) {
 
 bool audioStart(const PinCfg& pins, const AudioCfg& cfg) {
     analyzer = new AudioAnalyzer();
+    uart_driver_install(UART_NUM_0, 256, 0, 0, nullptr, 0);  // lecture de la commande d'enregistrement
     analyzer->configure(cfg);
     i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_AUTO, I2S_ROLE_MASTER);
     cc.dma_frame_num = 256;
