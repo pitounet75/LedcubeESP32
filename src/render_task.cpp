@@ -94,6 +94,7 @@ static void renderTask(void*) {
     uint32_t frameCount = 0;
     TickType_t wake = xTaskGetTickCount();
     PipelineStats st{};
+    int64_t lastLog = esp_timer_get_time(), renderUs = 0, pipeUs = 0;
     while (true) {
         // 1) commandes
         std::deque<RenderCmd> cmds;
@@ -127,10 +128,28 @@ static void renderTask(void*) {
                 memset(&S->lanes.data[S->rawLane][S->rawIndex * 3], 64, 3);
             st.estimatedmA = NVOX + 2;
         } else {
+            const int64_t r0 = esp_timer_get_time();
             S->mgr.renderFrame(S->frame, dt, audio, imu);
+            const int64_t r1 = esp_timer_get_time();
             pipelineProcess(S->frame, S->cfg.led, S->map, S->lanes, st);
+            renderUs += r1 - r0;
+            pipeUs += esp_timer_get_time() - r1;
         }
         if (S->led->show(S->lanes)) S->framesSent++;
+        if (now - lastLog > 3000000) {
+            const LedDriver::Timing t = S->led->takeTiming();
+            const uint32_t n = t.frames ? t.frames : 1;
+            ESP_LOGI(TAG, "%.1f fps | anim %lu µs, pipeline %lu µs, encodage %lu µs, attente DMA %lu µs, envoi %lu µs, délais dépassés %lu",
+                     t.frames / ((now - lastLog) / 1e6f), (unsigned long)(renderUs / n), (unsigned long)(pipeUs / n),
+                     (unsigned long)(t.encodeUs / n), (unsigned long)(t.waitUs / n), (unsigned long)(t.txUs / n), (unsigned long)t.timeouts);
+            int bi = 0;
+            for (int b = 1; b < 16; b++) if (audio.bands[b] > audio.bands[bi]) bi = b;
+            ESP_LOGI(TAG, "audio : niveau %.3f, bande max %.3f (n°%d), pic des bandes sans bruit %.4f, beats %lu, micro %s",
+                     audio.level, audio.bands[bi], bi, audio.bandPeakRaw, (unsigned long)audio.beatCount,
+                     audio.present ? "oui" : "non");
+            lastLog = now;
+            renderUs = pipeUs = 0;
+        }
 
         fpsAvg = fpsAvg * 0.95f + (dt > 0 ? 1.0f / dt : 0) * 0.05f;
         if ((++frameCount % 4) == 0) publishSnapshot(fpsAvg, st.estimatedmA);
@@ -150,6 +169,9 @@ bool renderStart(const CubeConfig& cfg, LedDriver* led, SensorSources sensors, s
         ESP_LOGW(TAG, "mapping invalide (%s), mapping par défaut", err.c_str());
         buildMap(defaultMapping(), S->map, err);
     }
+    uint16_t len[NLANES];
+    laneLengths(S->map, len);
+    ESP_LOGI(TAG, "LEDs par sortie : %u %u %u %u %u %u %u %u", len[0], len[1], len[2], len[3], len[4], len[5], len[6], len[7]);
     registerAll(S->mgr);
     if (cfg.playlist.enabled && !cfg.playlist.items.empty()) S->mgr.setPlaylist(cfg.playlist);
     else if (!S->mgr.select(cfg.startup, err)) S->mgr.select(AnimManager::kFallback, err);

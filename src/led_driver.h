@@ -14,6 +14,9 @@ public:
     bool show(const Lanes& lanes);
     void waitDone();
     bool ok() const { return io_ != nullptr; }
+    // Diagnostic : temps cumulés (µs) depuis le dernier appel, puis remis à zéro.
+    struct Timing { uint32_t frames, encodeUs, waitUs, txUs, timeouts; };
+    Timing takeTiming();
 
 private:
     static bool IRAM_ATTR onDone(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t*, void* ctx);
@@ -23,4 +26,5 @@ private:
     uint8_t* buf_ = nullptr;
     bool swap_ = false;
     bool busy_ = false;
+    Timing t_{};
 };

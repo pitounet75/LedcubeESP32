@@ -32,6 +32,7 @@ struct AudioState {
     bool beat = false;
     uint32_t beatCount = 0;
     bool present = false;
+    float bandPeakRaw = 0;  // pic glissant des bandes nettoyées, avant gain automatique (diagnostic)
 };
 
 // Gravité unitaire dans le repère du cube (x droite, y arrière, z haut) ; au repos (0,0,-1).
