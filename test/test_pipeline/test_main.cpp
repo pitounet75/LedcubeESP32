@@ -68,12 +68,16 @@ static void test_brightness_halves() {
 }
 
 static void test_lane_len() {
-    std::string err; buildMap(defaultMapping(), M, err);
+    std::string err; buildMap(splitMapping(), M, err);
     Frame f; f.clear();
     PipelineCfg c; PipelineStats st;
     pipelineProcess(f, c, M, L, st);
     const uint16_t expected[NLANES] = {360, 390, 360, 390, 360, 390, 360, 390};
     TEST_ASSERT_EQUAL_UINT16_ARRAY(expected, L.lenBytes, NLANES);
+    buildMap(defaultMapping(), M, err);
+    pipelineProcess(f, c, M, L, st);
+    const uint16_t chained[NLANES] = {750, 750, 750, 750, 0, 0, 0, 0};
+    TEST_ASSERT_EQUAL_UINT16_ARRAY(chained, L.lenBytes, NLANES);
 }
 
 static void test_stats_report_current() {

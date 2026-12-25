@@ -2,10 +2,19 @@
 
 MappingCfg defaultMapping() {
     MappingCfg c;
-    c.boards[0] = {Quadrant::RL, 0, 0, 1, false};
-    c.boards[1] = {Quadrant::RR, 0, 2, 3, false};
-    c.boards[2] = {Quadrant::FL, 0, 4, 5, false};
-    c.boards[3] = {Quadrant::FR, 0, 6, 7, false};
+    c.boards[0] = {Quadrant::RL, 0, 0, 4, false, true};
+    c.boards[1] = {Quadrant::RR, 0, 1, 5, false, true};
+    c.boards[2] = {Quadrant::FL, 0, 2, 6, false, true};
+    c.boards[3] = {Quadrant::FR, 0, 3, 7, false, true};
+    return c;
+}
+
+MappingCfg splitMapping() {
+    MappingCfg c;
+    c.boards[0] = {Quadrant::RL, 0, 0, 1, false, false};
+    c.boards[1] = {Quadrant::RR, 0, 2, 3, false, false};
+    c.boards[2] = {Quadrant::FL, 0, 4, 5, false, false};
+    c.boards[3] = {Quadrant::FR, 0, 6, 7, false, false};
     return c;
 }
 
@@ -47,11 +56,12 @@ bool buildMap(const MappingCfg& cfg, VoxelAddr out[NVOX], std::string& err) {
         const BoardCfg& bc = cfg.boards[b];
         if ((int)bc.quadrant > 3) { err = "carte " + std::to_string(b) + " : quadrant invalide"; return false; }
         if (!validRotation(bc.rotation)) { err = "carte " + std::to_string(b) + " : rotation invalide (0/90/180/270)"; return false; }
-        if (bc.outA >= NLANES || bc.outB >= NLANES) { err = "carte " + std::to_string(b) + " : sortie hors 0..7"; return false; }
+        if (bc.outA >= NLANES || (!bc.chain && bc.outB >= NLANES)) { err = "carte " + std::to_string(b) + " : sortie hors 0..7"; return false; }
         if (quadUsed[(int)bc.quadrant]) { err = std::string("quadrant ") + quadrantName(bc.quadrant) + " utilisé deux fois"; return false; }
         quadUsed[(int)bc.quadrant] = true;
         boardOfQuad[(int)bc.quadrant] = b;
-        for (uint8_t o : {bc.outA, bc.outB}) {
+        for (int k = 0; k < (bc.chain ? 1 : 2); k++) {
+            const uint8_t o = k == 0 ? bc.outA : bc.outB;
             if (outUsed[o]) { err = "sortie " + std::to_string(o) + " utilisée deux fois"; return false; }
             outUsed[o] = true;
         }
@@ -84,6 +94,7 @@ bool buildMap(const MappingCfg& cfg, VoxelAddr out[NVOX], std::string& err) {
                 const int k = up ? pz : 9 - pz;
                 VoxelAddr a;
                 if (s <= 12) { a.out = bc.outA; a.idx = (uint8_t)((s - 1) * 10 + k); }
+                else if (bc.chain) { a.out = bc.outA; a.idx = (uint8_t)(120 + (s - 13) * 10 + k); }
                 else         { a.out = bc.outB; a.idx = (uint8_t)((s - 13) * 10 + k); }
                 out[vidx(x, y, z)] = a;
             }

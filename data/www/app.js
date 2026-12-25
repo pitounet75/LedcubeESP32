@@ -229,8 +229,9 @@ function renderMapping() {
     const rot = field(card, 'Rotation', `mapping.boards.${i}.rot`, 'select', {choices: ['0', '90', '180', '270']});
     rot.value = String(b.rot);
     rot.dataset.kind = 'selectnum';
-    field(card, 'Sortie A (120)', `mapping.boards.${i}.outA`, 'number', {min: 0, max: 7, step: 1});
-    field(card, 'Sortie B (130)', `mapping.boards.${i}.outB`, 'number', {min: 0, max: 7, step: 1});
+    field(card, 'A+B chaînées (R2, 250 LEDs)', `mapping.boards.${i}.chain`, 'bool');
+    field(card, 'Sortie A', `mapping.boards.${i}.outA`, 'number', {min: 0, max: 7, step: 1});
+    field(card, 'Sortie B (si non chaînée)', `mapping.boards.${i}.outB`, 'number', {min: 0, max: 7, step: 1});
     field(card, 'Miroir', `mapping.boards.${i}.mirror`, 'bool');
     box.append(card);
   });
@@ -262,14 +263,14 @@ $$('[data-test]').forEach(b => b.addEventListener('click', () => {
 }));
 let rawAuto = null;
 const rawSend = () => post('/api/test', {lane: Number($('#raw-lane').value), index: Number($('#raw-index').value)}).catch(fail);
-const rawStep = d => { const i = $('#raw-index'); i.value = Math.max(0, Math.min(129, Number(i.value) + d)); rawSend(); };
+const rawStep = d => { const i = $('#raw-index'); i.value = Math.max(0, Math.min(249, Number(i.value) + d)); rawSend(); };
 $('#raw-minus').addEventListener('click', () => rawStep(-1));
 $('#raw-plus').addEventListener('click', () => rawStep(1));
 $('#raw-index').addEventListener('change', rawSend);
 $('#raw-lane').addEventListener('change', rawSend);
 $('#raw-auto').addEventListener('click', () => {
   clearInterval(rawAuto);
-  rawAuto = setInterval(() => { const i = $('#raw-index'); i.value = (Number(i.value) + 1) % 130; rawSend(); }, 300);
+  rawAuto = setInterval(() => { const i = $('#raw-index'); i.value = (Number(i.value) + 1) % 250; rawSend(); }, 300);
 });
 $('#raw-stop').addEventListener('click', () => { clearInterval(rawAuto); rawAuto = null; post('/api/test', {lane: -1}).catch(fail); });
 

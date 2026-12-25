@@ -16,6 +16,7 @@ void appConfigLoad() {
     CubeConfig c = defaultConfig();
     if (readFile(kPath, json)) {
         if (!configFromJson(json, c, err)) ESP_LOGW(TAG, "config.json ignorée : %s", err.c_str());
+        else migrateLegacyConfig(json, c);
     } else {
         ESP_LOGI(TAG, "pas de config.json, valeurs par défaut");
     }

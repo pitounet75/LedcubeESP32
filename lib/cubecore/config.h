@@ -60,5 +60,8 @@ CubeConfig defaultConfig();
 // JSON complet ou partiel ; inout reste inchangé si false.
 bool configFromJson(const std::string& json, CubeConfig& inout, std::string& err);
 std::string configToJson(const CubeConfig& c);
+// config.json écrite avant le mode chaîné (pas de clé "chain") : le mapping 8 sorties d'origine
+// devient le mapping chaîné par défaut ; un mapping personnalisé garde ses sections séparées.
+void migrateLegacyConfig(const std::string& json, CubeConfig& c);
 const char* shakeActionName(ShakeAction a);
 bool shakeActionFromName(const char* s, ShakeAction& a);

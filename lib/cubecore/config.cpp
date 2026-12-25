@@ -52,6 +52,7 @@ bool configFromJson(const std::string& json, CubeConfig& inout, std::string& err
                 if (b["outA"].is<int>()) bc.outA = (uint8_t)clampv(b["outA"].as<int>(), 0, 255);
                 if (b["outB"].is<int>()) bc.outB = (uint8_t)clampv(b["outB"].as<int>(), 0, 255);
                 getBool(b, "mirror", bc.mirror);
+                getBool(b, "chain", bc.chain);
             }
         }
         getBool(m, "strandStartsBottom", c.mapping.strandStartsBottom);
@@ -130,6 +131,7 @@ std::string configToJson(const CubeConfig& c) {
         o["outA"] = b.outA;
         o["outB"] = b.outB;
         o["mirror"] = b.mirror;
+        o["chain"] = b.chain;
     }
     m["strandStartsBottom"] = c.mapping.strandStartsBottom;
     m["flipX"] = c.mapping.flipX; m["flipY"] = c.mapping.flipY; m["flipZ"] = c.mapping.flipZ;
@@ -175,4 +177,21 @@ std::string configToJson(const CubeConfig& c) {
     std::string out;
     serializeJson(doc, out);
     return out;
+}
+
+void migrateLegacyConfig(const std::string& json, CubeConfig& c) {
+    if (json.find("\"boards\"") == std::string::npos || json.find("\"chain\"") != std::string::npos) return;
+    const MappingCfg old = splitMapping();
+    bool isOldDefault = true;
+    for (int b = 0; b < 4; b++) {
+        const BoardCfg& x = c.mapping.boards[b];
+        const BoardCfg& o = old.boards[b];
+        isOldDefault &= x.quadrant == o.quadrant && x.rotation == o.rotation && x.outA == o.outA &&
+                        x.outB == o.outB && x.mirror == o.mirror;
+    }
+    const MappingCfg def = defaultMapping();
+    for (int b = 0; b < 4; b++) {
+        if (isOldDefault) c.mapping.boards[b] = def.boards[b];
+        else c.mapping.boards[b].chain = false;
+    }
 }

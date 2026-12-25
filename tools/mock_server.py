@@ -18,7 +18,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "w
 T0 = time.time()
 
 CONFIG = {
-    "mapping": {"boards": [{"quad": q, "rot": 0, "outA": 2 * i, "outB": 2 * i + 1, "mirror": False}
+    "mapping": {"boards": [{"quad": q, "rot": 0, "outA": i, "outB": i + 4, "mirror": False, "chain": True}
                            for i, q in enumerate(["RL", "RR", "FL", "FR"])],
                 "strandStartsBottom": True, "flipX": False, "flipY": False, "flipZ": False, "rotateZ": 0},
     "pins": {"led": [16, 17, 18, 19, 23, 25, 26, 27], "wr": 4, "dc": 13, "micSck": 32, "micWs": 33, "micSd": 35, "sda": 21, "scl": 22},

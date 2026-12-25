@@ -10,7 +10,7 @@ static uint8_t out[WS_BUF_BYTES];
 
 static void reset() { memset(&L, 0, sizeof(L)); memset(out, 0xAA, sizeof(out)); }
 
-static void test_buf_size_constant() { TEST_ASSERT_EQUAL_UINT32(10080, WS_BUF_BYTES); }
+static void test_buf_size_constant() { TEST_ASSERT_EQUAL_UINT32(18720, WS_BUF_BYTES); }  // 250 LEDs × 24 bits × 3 + reset
 
 static void test_single_bit() {
     reset();
@@ -46,6 +46,8 @@ static void test_total_len() {
     reset();
     for (int l = 0; l < NLANES; l++) L.lenBytes[l] = (l & 1) ? 390 : 360;
     TEST_ASSERT_EQUAL_UINT32(390 * 24 + 720, wsEncodeParallel(L, out, sizeof(out), false));
+    for (int l = 0; l < NLANES; l++) L.lenBytes[l] = l < 4 ? 750 : 0;  // 4 chaînes de 250 LEDs
+    TEST_ASSERT_EQUAL_UINT32(750 * 24 + 720, wsEncodeParallel(L, out, sizeof(out), false));
 }
 
 static void test_swap_pairs() {

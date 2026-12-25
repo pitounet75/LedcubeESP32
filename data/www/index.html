@@ -117,7 +117,7 @@ Limites : 64 Ko de mémoire, 1 000 000 d'instructions par frame.</pre></details>
 
 <section id="tab-mapping" class="hidden">
   <h2>Mapping des cartes</h2>
-  <p class="hint">Chaque carte est vue de dessus ; rotation 0 = connecteur à l'arrière. Sortie A = brins 1-12 (120 LEDs), B = brins 13-25 (130 LEDs).</p>
+  <p class="hint">Chaque carte est vue de dessus ; rotation 0 = connecteur à l'arrière. Sortie A = brins 1-12 (120 LEDs), B = brins 13-25 (130 LEDs). « Chaînées » : R2 soudée, R1 retirée, la carte entière (250 LEDs) est sur la sortie A.</p>
   <div id="boards" class="boards"></div>
   <div class="form" id="map-global"></div>
   <button id="map-save" class="primary">Enregistrer le mapping</button>
@@ -132,7 +132,7 @@ Limites : 64 Ko de mémoire, 1 000 000 d'instructions par frame.</pre></details>
   <h3>Balayage brut (sans mapping)</h3>
   <div class="toolbar">
     Sortie <select id="raw-lane"></select>
-    LED <button id="raw-minus">−</button><input type="number" id="raw-index" value="0" min="0" max="129"><button id="raw-plus">+</button>
+    LED <button id="raw-minus">−</button><input type="number" id="raw-index" value="0" min="0" max="249"><button id="raw-plus">+</button>
     <button id="raw-auto">Auto</button> <button id="raw-stop">Arrêter</button>
   </div>
 </section>

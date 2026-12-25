@@ -58,7 +58,7 @@ static void test_bad_mapping_keeps_previous() {
                     "{\"quad\":\"RL\",\"rot\":0,\"outA\":0,\"outB\":1},{\"quad\":\"RR\",\"rot\":0,\"outA\":0,\"outB\":3},"
                     "{\"quad\":\"FL\",\"rot\":0,\"outA\":4,\"outB\":5},{\"quad\":\"FR\",\"rot\":0,\"outA\":6,\"outB\":7}]}}";
     TEST_ASSERT_FALSE(configFromJson(j, c, err));
-    TEST_ASSERT_EQUAL_UINT8(2, c.mapping.boards[1].outA);
+    TEST_ASSERT_EQUAL_UINT8(defaultMapping().boards[1].outA, c.mapping.boards[1].outA);
     TEST_ASSERT_EQUAL_UINT8(42, c.led.brightness);
 }
 
@@ -76,6 +76,62 @@ static void test_bad_enum_rejected() {
     std::string err;
     TEST_ASSERT_FALSE(configFromJson("{\"led\":{\"colorOrder\":\"XYZ\"}}", c, err));
     TEST_ASSERT_FALSE(configFromJson("{\"imu\":{\"shakeAction\":\"dance\"}}", c, err));
+}
+
+static void test_chain_roundtrip() {
+    CubeConfig a = defaultConfig();
+    TEST_ASSERT_TRUE(a.mapping.boards[0].chain);
+    a.mapping.boards[2].chain = false;
+    CubeConfig b = defaultConfig();
+    std::string err;
+    TEST_ASSERT_TRUE_MESSAGE(configFromJson(configToJson(a), b, err), err.c_str());
+    TEST_ASSERT_FALSE(b.mapping.boards[2].chain);
+    TEST_ASSERT_TRUE(b.mapping.boards[1].chain);
+}
+
+static std::string legacyJson(const MappingCfg& m) {
+    CubeConfig c = defaultConfig();
+    c.mapping = m;
+    std::string j = configToJson(c);
+    for (size_t p; (p = j.find(",\"chain\":false")) != std::string::npos;) j.erase(p, 14);
+    return j;
+}
+
+static void test_legacy_default_mapping_migrates_to_chained() {
+    const std::string j = legacyJson(splitMapping());
+    TEST_ASSERT_TRUE(j.find("chain") == std::string::npos);
+    CubeConfig c = defaultConfig();
+    std::string err;
+    TEST_ASSERT_TRUE(configFromJson(j, c, err));
+    migrateLegacyConfig(j, c);
+    for (int b = 0; b < 4; b++) {
+        TEST_ASSERT_TRUE(c.mapping.boards[b].chain);
+        TEST_ASSERT_EQUAL_UINT8(defaultMapping().boards[b].outA, c.mapping.boards[b].outA);
+    }
+}
+
+static void test_legacy_custom_mapping_stays_split() {
+    MappingCfg m = splitMapping();
+    m.boards[0].rotation = 90;
+    const std::string j = legacyJson(m);
+    CubeConfig c = defaultConfig();
+    std::string err;
+    TEST_ASSERT_TRUE(configFromJson(j, c, err));
+    migrateLegacyConfig(j, c);
+    for (int b = 0; b < 4; b++) TEST_ASSERT_FALSE(c.mapping.boards[b].chain);
+    TEST_ASSERT_EQUAL_UINT8(2, c.mapping.boards[1].outA);
+    TEST_ASSERT_EQUAL_UINT16(90, c.mapping.boards[0].rotation);
+}
+
+static void test_current_json_not_migrated() {
+    CubeConfig a = defaultConfig();
+    a.mapping = splitMapping();  // choisi explicitement, avec les clés "chain"
+    const std::string j = configToJson(a);
+    CubeConfig c = defaultConfig();
+    std::string err;
+    TEST_ASSERT_TRUE(configFromJson(j, c, err));
+    migrateLegacyConfig(j, c);
+    for (int b = 0; b < 4; b++) TEST_ASSERT_FALSE(c.mapping.boards[b].chain);
 }
 
 static void test_playlist_equality() {
@@ -105,5 +161,9 @@ int main() {
     RUN_TEST(test_partial_json);
     RUN_TEST(test_bad_enum_rejected);
     RUN_TEST(test_playlist_equality);
+    RUN_TEST(test_chain_roundtrip);
+    RUN_TEST(test_legacy_default_mapping_migrates_to_chained);
+    RUN_TEST(test_legacy_custom_mapping_stays_split);
+    RUN_TEST(test_current_json_not_migrated);
     return UNITY_END();
 }

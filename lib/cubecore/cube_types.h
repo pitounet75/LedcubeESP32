@@ -11,7 +11,7 @@ struct Rgb {
 constexpr int N = 10;              // voxels par arête
 constexpr int NVOX = 1000;         // N*N*N
 constexpr int NLANES = 8;          // sorties de données
-constexpr int LANE_MAX_LEDS = 130; // section la plus longue
+constexpr int LANE_MAX_LEDS = 250; // une carte entière quand A et B sont chaînées par R2
 
 // x 0→9 gauche→droite, y 0→9 avant→arrière, z 0→9 bas→haut.
 inline int vidx(int x, int y, int z) { return x + 10 * y + 100 * z; }

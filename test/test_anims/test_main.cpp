@@ -11,7 +11,7 @@ static Frame F;
 static AudioState A;
 static ImuState I;
 
-static void initMap() { std::string e; buildMap(defaultMapping(), M, e); }
+static void initMap() { std::string e; buildMap(splitMapping(), M, e); }
 static bool nonBlack(const Frame& f) {
     for (auto& p : f.px) if (p.r || p.g || p.b) return true;
     return false;
