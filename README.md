@@ -11,17 +11,33 @@ et au mouvement (MPU6050), interface web et mise à jour OTA.
 
 | Fonction | GPIO |
 |---|---|
-| Données LED sorties 0 à 7 | 16, 17, 18, 19, 23, 25, 26, 27 |
+| Données LED sorties 0 à 3 (une par carte, A+B chaînées) | 16, 17, 18, 19 |
+| Sorties 4 à 7 (seulement en mode 8 sections) | 23, 25, 26, 27 |
 | WR et DC du bus I2S (internes, **ne rien brancher**) | 4, 13 |
 | INMP441 SCK / WS / SD (L/R du micro à GND) | 32 / 33 / 35 |
 | MPU6050 SDA / SCL | 21 / 22 |
 | LED d'état (clignote lentement = point d'accès, fixe = connecté) | 2 |
 | Bouton BOOT : appui 5 s = point d'accès | 0 |
 
-Chaque carte colonne a un connecteur 4 broches : 1 = données A (brins 1-12, 120 LEDs), 2 = GND,
-3 = données B (brins 13-25, 130 LEDs), 4 = GND. Par défaut : carte arrière-gauche sur les sorties 0/1,
-arrière-droite 2/3, avant-gauche 4/5, avant-droite 6/7. Si le câblage réel diffère, on le corrige
-dans l'onglet **Mapping**, sans recompiler.
+Chaque carte colonne a un connecteur 4 broches : 1 = données A, 2 = GND, 3 = données B, 4 = GND.
+
+**Câblage par défaut : A et B chaînées (R2 soudée, R1 retirée).** La section B (brins 13-25) suit la
+section A (brins 1-12) : chaque carte est une seule chaîne de 250 LEDs pilotée par la broche 1 du
+connecteur ; la broche 3 reste libre.
+
+| Carte (vue de face) | Broche 1 → ESP32 | Broches 2 et 4 |
+|---|---|---|
+| arrière gauche | GPIO 16 (sortie 0) | GND |
+| arrière droite | GPIO 17 (sortie 1) | GND |
+| avant gauche | GPIO 18 (sortie 2) | GND |
+| avant droite | GPIO 19 (sortie 3) | GND |
+
+> Ne jamais avoir R1 **et** R2 soudées sur une même carte : l'entrée du brin 13 serait pilotée à la fois
+> par le 74HCT14 et par la dernière LED du brin 12.
+
+Mode 8 sections (R1 soudée, R2 absente) : décochez « A+B chaînées » pour chaque carte dans l'onglet
+**Mapping** et attribuez les sorties A/B (par exemple 0/1, 2/3, 4/5, 6/7). Dans tous les cas, si le câblage
+réel diffère, on le corrige dans l'onglet Mapping, sans recompiler.
 
 Repère logique utilisé partout : `x` 0→9 de gauche à droite (vu de face), `y` 0→9 de l'avant vers
 l'arrière, `z` 0→9 de bas en haut.
@@ -58,7 +74,8 @@ Le firmware a été testé sur PC (logique) et compilé, mais pas encore sur le 
 l'ordre, avec une luminosité basse (64 par défaut) :
 
 1. **Premières LEDs.** Onglet Mapping → « Couleurs par sortie ». Chaque section doit être d'une seule
-   couleur (0 rouge, 1 vert, 2 bleu, 3 jaune, 4 cyan, 5 magenta, 6 blanc, 7 orange), sans scintillement.
+   couleur (0 rouge, 1 vert, 2 bleu, 3 jaune ; en mode 8 sections aussi 4 cyan, 5 magenta, 6 blanc,
+   7 orange), sans scintillement.
    - Couleurs mélangées ou fausses sur toutes les sorties : Réglages → cocher « Inverser les octets par
      paires », enregistrer, redémarrer.
    - Rouge et vert inversés : Réglages → ordre des couleurs `RGB`.
@@ -66,7 +83,7 @@ l'ordre, avec une luminosité basse (64 par défaut) :
 2. **Mapping.** Corrigez dans l'onglet Mapping les sorties A/B et le quadrant de chaque carte, puis
    « Origine et axes » : le voxel blanc doit être **en bas, devant, à gauche**, la ligne rouge vers la
    droite, la verte vers l'arrière, la bleue vers le haut. Sinon ajustez rotation, miroir, inversions.
-   Le **balayage brut** allume une seule LED d'une sortie (index 0 à 129) pour suivre un brin.
+   Le **balayage brut** allume une seule LED d'une sortie (index 0 à 249) pour suivre un brin.
 3. **WiFi et OTA.** `python tools/cubeframes.py ota --host ledcube.local .pio/build/esp32/firmware.bin`
    → le cube redémarre sur le nouveau firmware. Un faux fichier doit être refusé sans que le cube s'arrête.
 4. **Son.** Lancez `spectrum` puis `beat_sphere` avec de la musique : les barres suivent les graves/aigus,
@@ -88,6 +105,16 @@ périphérique RMT (non implémenté pour l'instant).
 Le firmware estime le courant à chaque frame (1 mA par LED au repos + 20 mA par canal à 255) et réduit
 toute l'image pour rester sous le plafond : **30 A par défaut**, réglable de 1 à 60 A (onglet Réglages).
 La luminosité globale (0-255) s'applique avant.
+
+## Micro et bruit de fond
+
+L'analyse audio apprend le bruit de fond de chaque bande (maximum sur 325 ms, plancher qui remonte en ~1 min)
+et ne garde que ce qui le dépasse : le silence reste noir, avec ou sans gain automatique. Sur le montage
+actuel, le micro capte un parasite électrique à chaque balise du point d'accès WiFi ; le point d'accès émet donc
+une balise toutes les 307 ms au lieu de 102 ms. Une fois le cube connecté à la box, ce parasite devrait changer.
+
+Diagnostic : envoyer « R » sur le port série fait enregistrer 5 s de son brut au cube, transmis à 921 600 bauds
+en base64 (lignes `B64:` entre `REC BEGIN` et `REC END`), pour l'analyser sur PC en WAV.
 
 ## Animations
 
